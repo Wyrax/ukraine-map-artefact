@@ -128,7 +128,8 @@ export async function build(slug, { dev = false } = {}) {
     : config;
   const svg = fs.readFileSync(P('src/map/ukraine.svg'), 'utf8').replace(/<!--[\s\S]*?-->\n?/g, '').trim();
   const lang = config.options?.lang || 'uk';
-  const title = pick(config.title, lang) || slug;
+  // the page's <title> (the artifact's name in the gallery): pageTitle when set, so the on-page heading can change
+  const title = pick(config.pageTitle, lang) || pick(config.title, lang) || slug;
   const description = pick(config.description, lang) || pick(config.subtitle, lang) || '';
 
   const values = {

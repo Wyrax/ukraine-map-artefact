@@ -1,5 +1,9 @@
 {
   "title": {
+    "uk": "Візуалізація даних: мапа України",
+    "en": "Data visualization: map of Ukraine"
+  },
+  "pageTitle": {
     "uk": "Мапа-конструктор України",
     "en": "Ukraine Map Kit"
   },
@@ -8,8 +12,8 @@
     "en": "Gallery of every visualization in the Ukraine map base, on synthetic data."
   },
   "eyebrow": {
-    "uk": "Демо-дані · усі типи візуалізацій",
-    "en": "Demo data · every visualization type"
+    "uk": "Демо-дані · Можлива прив’язка за кодами КОАТУУ, КАТОТТГ або назвами областей",
+    "en": "Demo data · Data can be matched by KOATUU or KATOTTG codes or by oblast names"
   },
   "subtitle": {
     "uk": "Вигадані користувачі чотирьох середовищ за регіонами, щомісяця з січня 2025. Перемикайте подання над мапою та запускайте шкалу часу.",

@@ -287,7 +287,8 @@ function start({ layers: layerTypes = {}, panels: panelTypes = {} } = {}, linkSn
     set('eyebrow', text('eyebrow'));
     set('title', text('title') || ctx.pick(data.meta.title));
     set('subtitle', text('subtitle') || ctx.pick(data.meta.subtitle));
-    document.title = text('title') || document.title;
+    // the tab keeps the page's name (pageTitle) when it has one; otherwise it follows the heading
+    document.title = ctx.pick(config.pageTitle) || text('title') || document.title;
 
     const meta = slot('meta');
     clear(meta);
@@ -327,7 +328,14 @@ function start({ layers: layerTypes = {}, panels: panelTypes = {} } = {}, linkSn
           const cur = state.get().occupation;
           state.set({ occupation: cur.includes(o.id) ? cur.filter((x) => x !== o.id) : [...cur, o.id] });
         });
-        c.title = occNote(o);
+        // "Окуповані Російською Федерацією", then the layer's note, in the page's own (narrower) tooltip
+        const tip = () => `<div class="tip__h"><b>${esc(ctx.t('occBy'))}</b></div><div class="tip__note">${esc(occNote(o))}</div>`;
+        c.setAttribute('aria-description', `${ctx.t('occBy')}. ${occNote(o)}`);
+        const showTip = () => tooltip.showBelow(tip(), c, 'ua-tip--note');
+        c.addEventListener('pointerenter', showTip);
+        c.addEventListener('focus', showTip);
+        c.addEventListener('pointerleave', () => tooltip.hide());
+        c.addEventListener('blur', () => tooltip.hide());
         c.disabled = map.layout === 'hex';
         tools.appendChild(c);
       }
@@ -774,6 +782,8 @@ function start({ layers: layerTypes = {}, panels: panelTypes = {} } = {}, linkSn
     if (el && (!to || to.getAttribute('data-region') !== el.getAttribute('data-region'))) setHover(null);
   });
   root.addEventListener('pointermove', (e) => {
+    // touch has no real hover: a tap elsewhere never drags across the region, so don't chase it there
+    if (e.pointerType === 'touch') return;
     if (regionTipShown && !tooltip.el.hidden) tooltip.move(e.clientX, e.clientY);
   });
   root.addEventListener('click', (e) => {
@@ -781,6 +791,8 @@ function start({ layers: layerTypes = {}, panels: panelTypes = {} } = {}, linkSn
     if (pe && root.contains(pe)) state.set({ period: +pe.getAttribute('data-period') });
     const el = regionOf(e.target);
     if (el && root.contains(el) && !el.closest('[data-noselect]')) ctx.toggleSelect(el.getAttribute('data-region'));
+    // mobile: tapping a button elsewhere often never fires pointerout on the region that was tapped before
+    else if (lastHover || regionTipShown) setHover(null);
   });
   root.addEventListener('focusin', (e) => {
     const el = regionOf(e.target);

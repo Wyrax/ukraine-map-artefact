@@ -1348,6 +1348,14 @@ body {
 }
 
 /* ---------- tooltip ---------- */
+/* notes on buttons (the occupation layers): 470px is 60% of the browser's one-line title tooltip they replaced */
+.ua-tip.ua-tip--note {
+  max-width: min(470px, calc(100% - 16px));
+}
+.ua-tip--note .tip__note {
+  color: var(--tip-ink);
+  margin-top: 2px;
+}
 .ua-tip {
   position: absolute;
   left: 0;

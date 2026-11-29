@@ -22,7 +22,9 @@ export function createTooltip(root) {
 
   return {
     el,
-    show(html, x, y) {
+    /** cls: an optional variant class (e.g. "ua-tip--note"); every show resets it */
+    show(html, x, y, cls) {
+      el.className = cls ? `ua-tip ${cls}` : 'ua-tip';
       el.innerHTML = html;
       el.hidden = false;
       place(x ?? last[0], y ?? last[1]);
@@ -30,9 +32,14 @@ export function createTooltip(root) {
     move(x, y) {
       if (!el.hidden) place(x, y);
     },
-    showAt(html, target) {
+    showAt(html, target, cls) {
       const b = target.getBoundingClientRect();
-      this.show(html, b.left + b.width / 2, b.top + b.height / 2);
+      this.show(html, b.left + b.width / 2, b.top + b.height / 2, cls);
+    },
+    /** Under an element (a button's note), left-aligned with it. */
+    showBelow(html, target, cls) {
+      const b = target.getBoundingClientRect();
+      this.show(html, b.left - 14, b.bottom - 8, cls);
     },
     hide() {
       el.hidden = true;

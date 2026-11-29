@@ -93,6 +93,9 @@ For the preview pane add a config to `.claude/launch.json` (copy the `showcase` 
   "publishedUrl": null
 }
 ```
+- `pageTitle` (optional, uk/en): the page's `<title>` and tab name, i.e. the artifact's name in the gallery, when it
+  should differ from the on-page heading `title` (showcase: "Мапа-конструктор України" vs "Візуалізація даних: мапа
+  України"). Keep it stable across republishes.
 - **Measures**: every series id, `total` (sum of all series) and derived `measures` (`+ - * / ( )`, ids or `[id-with-dashes]`).
   Derived measures are recomputed from national sums for the "Україна" line, so ratios stay correct.
   `format`: `number` | `compact` | `pct` (0..1) | `decimal`.
@@ -148,11 +151,13 @@ For the preview pane add a config to `.claude/launch.json` (copy the `showcase` 
 - Islands/spits are merged into the right oblast by coordinates (`KNOWN_ISLANDS` in extract-map: Kinburn → Mykolaiv,
   Arabat north → Kherson, Biriuchyi → Zaporizhzhia, …).
 - Two occupation overlays, both off by default (`options.occupation: ["2014", "now"]` turns them on at start):
-  "Окупація (2014)" — all of Crimea and Sevastopol plus the ORDLO areas, occupied since 2014, hatched and outlined with a
-  dashed line (the contact line as it stood until 2022, from the 2020 source map); "Окупація (<year>)" — the latest DeepStateMap snapshot (deepstatemap.live, Ukrainian
-  OSINT), occupied + ORDLO + Crimea, grey zone excluded. The toggle shows `labelYear` (the user chose **2027**; set with
-  `--label-year`, kept on refresh until the snapshot is newer); the footnote always gives the real snapshot date.
-  Refresh it with `npm run occupation` before republishing.
+  "ТОТ (2014)" / "TOT (2014)" — all of Crimea and Sevastopol plus the ORDLO areas, occupied since 2014, hatched and
+  outlined with a dashed line (the contact line as it stood until 2022, from the 2020 source map); "ТОТ (<year>)" — the
+  latest DeepStateMap snapshot (deepstatemap.live, Ukrainian OSINT), occupied + ORDLO + Crimea, grey zone excluded.
+  The toggle shows `labelYear` (the user chose **2027**; set with `--label-year`, kept on refresh until the snapshot is
+  newer); the footnote always gives the real snapshot date. Hovering or focusing a toggle shows the page's own tooltip
+  (`.ua-tip--note`, 470px wide): "Окуповані Російською Федерацією" / "Occupied by the Russian Federation", then the
+  layer's note. Refresh it with `npm run occupation` before republishing.
 - Kyiv Oblast's glyph keeps clear of the Kyiv circle and its name sits far south. Ternopil's name sits above its glyph
   spot and Khmelnytskyi's below it (`labelAtGlyph` in extract-map), so the two never touch.
 - Per-view placement on glyph maps: `glyphView` in extract-map's `PLACEMENT`, keyed by glyph kind (the layer type;
