@@ -127,6 +127,9 @@ For the preview pane add a config to `.claude/launch.json` (copy the `showcase` 
   letters/digits/hyphens); old `#ua-…` links still decode. The page waits for the (async) decode before rendering.
   The block under the timeline copies `publishedUrl#ub-…` and has "Скинути налаштування". No server storage and no
   runtime capabilities: the artifact never changes, and the link works for signed-out visitors too.
+- **Day / night**: the sun / moon button right of УКР / ENG sets `data-theme` on the page root (every token honours
+  it). The viewer's choice is kept in `localStorage["ua-theme"]`, not in the share link; without one the page follows
+  the host / system theme, and the icon stays in step when the host changes `data-theme`.
 - **Texts** ("✎ Редагувати тексти", `src/lib/core/editor.js`, `options.textEditor: false` hides it): any viewer can
   change eyebrow, title, subtitle, source (uk + en) and "data as of" for their own view. Edits live in the settings
   (`state.texts`) and travel in the link as the changed part of each text against the page's own (`textDiff`), so

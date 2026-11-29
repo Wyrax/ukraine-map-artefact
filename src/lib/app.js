@@ -305,6 +305,7 @@ function start({ layers: layerTypes = {}, panels: panelTypes = {} } = {}, linkSn
     }
 
     renderPalette();
+    renderTheme();
     renderPanelCfg();
 
     const modesEl = slot('modes');
@@ -349,6 +350,39 @@ function start({ layers: layerTypes = {}, panels: panelTypes = {} } = {}, linkSn
     clear(foot);
     for (const n of [config.notes, data.meta.notes].flat().filter(Boolean)) foot.appendChild(h('p', {}, ctx.pick(n)));
     if (map.layout === 'geo') for (const o of map.occupation) if (st.occupation.includes(o.id)) foot.appendChild(h('p', {}, occNote(o) + '.'));
+  }
+
+  // ---------- day / night (the button right of УКР / ENG) ----------
+  // Sets data-theme on the page root, which every colour token honours. The choice is the viewer's own: kept in this
+  // browser ("ua-theme"), not in the share link. Without a choice the page follows the host / system theme.
+  const darkQuery = typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: dark)') : null;
+  const isDark = () => {
+    const t = document.documentElement.getAttribute('data-theme');
+    return t ? t === 'dark' : !!darkQuery?.matches;
+  };
+  const SUN = '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="3.2"/><path d="M8 .9v2M8 13.1v2M.9 8h2M13.1 8h2M3 3l1.4 1.4M11.6 11.6 13 13M3 13l1.4-1.4M11.6 4.4 13 3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
+  const MOON = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13.6 10.1A6 6 0 0 1 5.9 2.4a6 6 0 1 0 7.7 7.7z"/></svg>';
+  function renderTheme() {
+    const b = slot('theme');
+    if (!b) return;
+    const dark = isDark();
+    const label = ctx.t(dark ? 'themeLight' : 'themeDark'); // what a click does
+    b.setAttribute('aria-label', label);
+    b.title = label;
+    b.innerHTML = dark ? SUN : MOON;
+  }
+  {
+    const saved = store.get('ua-theme');
+    if (saved === 'dark' || saved === 'light') document.documentElement.setAttribute('data-theme', saved);
+    slot('theme')?.addEventListener('click', () => {
+      const next = isDark() ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', next);
+      store.set('ua-theme', next);
+      renderTheme();
+    });
+    darkQuery?.addEventListener?.('change', renderTheme);
+    // the host may set the theme too (the viewer's own choice there): keep the icon in step
+    new MutationObserver(renderTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   }
 
   // ---------- colour preset picker (options.palettePicker) ----------
