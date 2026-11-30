@@ -925,6 +925,11 @@ body {
 .ua-share__status:empty {
   display: none;
 }
+.ua-share__warn {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--warn-ink, var(--ink-2));
+}
 .ua-share__hint {
   margin: 0;
   font-size: 0.75rem;

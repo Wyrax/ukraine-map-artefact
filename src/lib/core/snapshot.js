@@ -10,7 +10,7 @@ const ONE_BYTE = 'АБВГҐДЕЄЖЗИІЇЙКЛМНОПРСТУФХЦЧШЩЬ
 const RAW = 0;
 const DEFLATED = 1;
 
-function toBase62(bytes) {
+export function toBase62(bytes) {
   let n = 1n; // leading 1 keeps leading zero bytes
   for (const b of bytes) n = (n << 8n) | BigInt(b);
   let s = '';
@@ -20,7 +20,7 @@ function toBase62(bytes) {
   }
   return s;
 }
-function fromBase62(s) {
+export function fromBase62(s) {
   let n = 0n;
   for (const ch of s) {
     const d = ALPHABET.indexOf(ch);
@@ -106,7 +106,8 @@ export async function decodeSnapshot(code) {
 }
 
 /** True when the URL hash looks like one of our codes (worth waiting for before the first render). */
-export const isSnapshotCode = (code) => /^#?(ua|ub)-[0-9A-Za-z]+$/.test(String(code || '').trim());
+// ua- / ub-: compressed JSON (earlier links); uc-: the compact bit code in linkcode.js
+export const isSnapshotCode = (code) => /^#?(ua|ub|uc)-[0-9A-Za-z]+$/.test(String(code || '').trim());
 
 /**
  * Text edits travel as changes against the page's own text: [kept prefix, kept suffix, new middle, length of the

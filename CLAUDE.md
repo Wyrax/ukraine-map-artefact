@@ -119,17 +119,21 @@ For the preview pane add a config to `.claude/launch.json` (copy the `showcase` 
   `size`, radar `normalize`, flows `curve` / `maxWidth`; every glyph view also gets S/M/L size. Not persisted.
   Columns stand on a base just below the anchor (`columnFrame` in `_glyph.js`); layers can return `labelOffset(id)`
   and `labelValue` (measure id) to place names and numbers.
-- **Saved settings and share link**: the view, its options, the month, language, palette, names, occupation layers,
-  selected regions, hidden/collapsed panels, the two bottom blocks and the table tab, the Dynamics "all regions" choice and edited texts
-  form one snapshot (`toSnap`/`fromSnap` in app.js, only values that differ from the defaults). Restore order:
-  defaults ← `localStorage["ua-state"]` (saved as things change) ← `#ub-<base62>` in the URL. `src/lib/core/snapshot.js`:
-  JSON → bytes (Ukrainian letters 1 byte) → deflate-raw when shorter → base62 (the Artifact host passes only
-  letters/digits/hyphens); old `#ua-…` links still decode. The page waits for the (async) decode before rendering.
-  The block under the timeline copies `publishedUrl#ub-…` and has "Скинути налаштування". No server storage and no
-  runtime capabilities: the artifact never changes, and the link works for signed-out visitors too.
-- **Day / night**: the sun / moon button right of УКР / ENG sets `data-theme` on the page root (every token honours
-  it). The viewer's choice is kept in `localStorage["ua-theme"]`, not in the share link; without one the page follows
-  the host / system theme, and the icon stays in step when the host changes `data-theme`.
+- **Saved settings and share link**: the view, every view's options, the month, playback speed, language, day / night
+  theme, palette, names, ТОТ layers, selected regions (in selection order), hidden/collapsed panels, panel choices (the
+  Dynamics "all regions"), the two bottom blocks and the table tab, and edited texts form one snapshot
+  (`toSnap`/`fromSnap` in app.js, only values that differ from the defaults), kept in `localStorage["ua-state"]`.
+  **The claude.ai host passes a `#name` into the page only up to 128 characters** (measured: 128 arrives, 130 is
+  dropped), so the link uses `src/lib/core/linkcode.js`: `#uc-<base62>` of a bit stream, each setting an index into the
+  page's own lists (`linkSchema`: views, months, palettes, regions, panel keys) — a busy set is 30–60 characters. Edited
+  texts travel as diffs; if they would push the code past 128 they are left out, longest first, and named under the
+  field. A link replaces the viewer's saved settings (defaults ← link), so it shows exactly the sender's view; a link
+  opened in a tab already showing the page (hashchange, or a hash set late by the host) does the same. Old `#ua-` /
+  `#ub-` links (compressed JSON, snapshot.js) still open. The copy button rebuilds the link at the click, so it is
+  always what is on screen. "Скинути налаштування" resets everything. No server storage, no runtime capabilities.
+- **Day / night**: the sun / moon button right of УКР / ENG sets `state.theme` ("light" / "dark"), applied as
+  `data-theme` on the page root (every token honours it); part of the settings and the link. Without a choice the
+  page leaves the attribute to the host / system theme, and the icon stays in step when the host changes it.
 - **Texts** ("✎ Редагувати тексти", `src/lib/core/editor.js`, `options.textEditor: false` hides it): any viewer can
   change eyebrow, title, subtitle, source (uk + en) and "data as of" for their own view. Edits live in the settings
   (`state.texts`) and travel in the link as the changed part of each text against the page's own (`textDiff`), so

@@ -9,7 +9,8 @@ import { prepareData, buildMeasures, domainOf, valuesOf, flowTable } from './cor
 import { createMap } from './core/map.js';
 import { createTooltip } from './core/tooltip.js';
 import { createTimeline, SPEEDS } from './core/timeline.js';
-import { encodeSnapshot, decodeSnapshot, isSnapshotCode, textDiff, textApply } from './core/snapshot.js';
+import { decodeSnapshot, isSnapshotCode, textDiff, textApply } from './core/snapshot.js';
+import { encodeLink, decodeLink, LINK_MAX } from './core/linkcode.js';
 import { mountTextEditor, TEXT_FIELDS } from './core/editor.js';
 import { BY_ID, REGIONS } from '../map/catalog.js';
 
@@ -54,12 +55,14 @@ function storedList(k) {
 }
 
 export function boot(types = {}) {
-  // a share link carries the settings in the hash: decode it (compressed, so asynchronously) before the first render
-  if (isSnapshotCode(location.hash)) decodeSnapshot(location.hash).then((snap) => start(types, snap), () => start(types, null));
-  else start(types, null);
+  // A share link carries the settings in the hash. The compact code (#uc-…) is decoded in start(), which knows the
+  // page's lists; links of the earlier, compressed kind (#ua- / #ub-) are decoded asynchronously first.
+  const hash = location.hash;
+  if (/^#?u[ab]-/.test(hash)) decodeSnapshot(hash).then((snap) => start(types, snap), () => start(types, null));
+  else start(types, hash);
 }
 
-function start({ layers: layerTypes = {}, panels: panelTypes = {} } = {}, linkSnap) {
+function start({ layers: layerTypes = {}, panels: panelTypes = {} } = {}, link) {
   const root = document.getElementById('ua-app');
   const config = readJSON('ua-config');
   const raw = readJSON('ua-data');
@@ -69,8 +72,17 @@ function start({ layers: layerTypes = {}, panels: panelTypes = {} } = {}, linkSn
   const measures = buildMeasures(data, config);
   const opts = config.options || {};
   const modes = config.modes?.length ? config.modes : [{ id: 'default', layers: [{ type: 'choropleth', value: data.series[0].id }] }];
+  // the lists a share-link code indexes into (linkcode.js)
+  const linkSchema = {
+    modes: modes.map((m) => m.id),
+    periods: data.periods,
+    palettes: (config.palettes || []).map((p) => p.id),
+    regions: REGIONS.map((r) => r.id),
+    panels: (config.panels || []).map(panelKey),
+  };
+  const linkSnap = typeof link === 'string' ? (isSnapshotCode(link) ? decodeLink(link, linkSchema) : null) : link;
 
-  // ---------- settings: defaults ← saved in this browser ← the share link (#ub-…) ----------
+  // ---------- settings: defaults ← saved in this browser, or defaults ← the share link (#uc-…) ----------
   const defaults = {
     period: opts.startPeriod === 'first' ? 0 : data.periods.length - 1,
     mode: modes[0].id,
@@ -92,6 +104,8 @@ function start({ layers: layerTypes = {}, panels: panelTypes = {} } = {}, linkSn
     tableOpen: false,
     // timeline playback speed: ×1, ×2 or ×3 (options.interval per period at ×1)
     speed: 1,
+    // day / night: null follows the host / system theme, else "light" or "dark" (the button right of УКР / ENG)
+    theme: null,
     // the data table's tab: "regions" (one row per region) or "flows" (one row per pair, when the data has flows)
     tableView: 'regions',
     panelOpts: {},
@@ -102,7 +116,7 @@ function start({ layers: layerTypes = {}, panels: panelTypes = {} } = {}, linkSn
   const baseText = (key) => (key === 'source' || key === 'updated' ? raw.meta?.[key] : config[key]);
   const TEXT_KEYS = { eyebrow: 'e', title: 't', subtitle: 's', source: 'r' };
   // short keys keep the link short; the period travels as its id so it survives months being added later
-  const SNAP = { m: 'mode', p: 'period', l: 'lang', s: 'selected', n: 'labels', o: 'occupation', c: 'palette', v: 'viewOpts', h: 'hiddenPanels', k: 'collapsedPanels', g: 'panelCfgOpen', t: 'tableOpen', f: 'tableView', z: 'speed', q: 'panelOpts' };
+  const SNAP = { m: 'mode', p: 'period', l: 'lang', s: 'selected', n: 'labels', o: 'occupation', c: 'palette', v: 'viewOpts', h: 'hiddenPanels', k: 'collapsedPanels', g: 'panelCfgOpen', t: 'tableOpen', f: 'tableView', z: 'speed', q: 'panelOpts', th: 'theme' };
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const isFlat = (o) => !!o && typeof o === 'object' && !Array.isArray(o) && Object.values(o).every((v) => ['string', 'number', 'boolean'].includes(typeof v));
   const strList = (v) => (Array.isArray(v) ? v.map(String) : null);
@@ -147,6 +161,7 @@ function start({ layers: layerTypes = {}, panels: panelTypes = {} } = {}, linkSn
     if (typeof o.t === 'boolean') st.tableOpen = o.t;
     if (o.f === 'flows' && data.flows.length) st.tableView = 'flows';
     if (SPEEDS.includes(o.z)) st.speed = o.z;
+    if (o.th === 'light' || o.th === 'dark') st.theme = o.th;
     if (o.q && typeof o.q === 'object' && !Array.isArray(o.q) && Object.values(o.q).every(isFlat)) st.panelOpts = o.q;
     if (o.x && typeof o.x === 'object') {
       const texts = {};
@@ -170,7 +185,12 @@ function start({ layers: layerTypes = {}, panels: panelTypes = {} } = {}, linkSn
   function storedSettings() {
     try {
       const saved = JSON.parse(store.get('ua-state') || 'null');
-      if (saved) return fromSnap(saved);
+      if (saved) {
+        const st = fromSnap(saved);
+        const theme = store.get('ua-theme'); // where the first version of the day / night button kept it
+        if (!st.theme && (theme === 'light' || theme === 'dark')) st.theme = theme;
+        return st;
+      }
     } catch {
       /* unreadable: ignore */
     }
@@ -180,13 +200,15 @@ function start({ layers: layerTypes = {}, panels: panelTypes = {} } = {}, linkSn
     if ((config.palettes || []).some((p) => p.id === store.get('ua-palette'))) st.palette = store.get('ua-palette');
     if (storedHiddenPanels()) st.hiddenPanels = storedHiddenPanels();
     if (storedList('ua-panels-collapsed').length) st.collapsedPanels = storedList('ua-panels-collapsed');
+    const theme = store.get('ua-theme');
+    if (theme === 'light' || theme === 'dark') st.theme = theme;
     return st;
   }
 
+  // a link shows exactly the sender's view: it replaces this browser's saved settings rather than adding to them
   const state = createState({
     ...defaults,
-    ...storedSettings(),
-    ...fromSnap(linkSnap),
+    ...(linkSnap ? fromSnap(linkSnap) : storedSettings()),
     hover: null,
     // a row of the flows table under the pointer: { key, from, to, toRegion } (both regions light up on the map)
     hoverFlow: null,
@@ -353,9 +375,20 @@ function start({ layers: layerTypes = {}, panels: panelTypes = {} } = {}, linkSn
   }
 
   // ---------- day / night (the button right of УКР / ENG) ----------
-  // Sets data-theme on the page root, which every colour token honours. The choice is the viewer's own: kept in this
-  // browser ("ua-theme"), not in the share link. Without a choice the page follows the host / system theme.
+  // state.theme ("light" / "dark") sets data-theme on the page root, which every colour token honours; it is part of
+  // the saved settings and the share link. null (never clicked) leaves the attribute to the host / system theme.
   const darkQuery = typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: dark)') : null;
+  let ownTheme = false; // whether data-theme on the root is ours (and may be removed again)
+  function applyTheme(theme) {
+    const rootEl = document.documentElement;
+    if (theme === 'light' || theme === 'dark') {
+      rootEl.setAttribute('data-theme', theme);
+      ownTheme = true;
+    } else if (ownTheme) {
+      rootEl.removeAttribute('data-theme');
+      ownTheme = false;
+    }
+  }
   const isDark = () => {
     const t = document.documentElement.getAttribute('data-theme');
     return t ? t === 'dark' : !!darkQuery?.matches;
@@ -372,14 +405,8 @@ function start({ layers: layerTypes = {}, panels: panelTypes = {} } = {}, linkSn
     b.innerHTML = dark ? SUN : MOON;
   }
   {
-    const saved = store.get('ua-theme');
-    if (saved === 'dark' || saved === 'light') document.documentElement.setAttribute('data-theme', saved);
-    slot('theme')?.addEventListener('click', () => {
-      const next = isDark() ? 'light' : 'dark';
-      document.documentElement.setAttribute('data-theme', next);
-      store.set('ua-theme', next);
-      renderTheme();
-    });
+    applyTheme(state.get().theme);
+    slot('theme')?.addEventListener('click', () => state.set({ theme: isDark() ? 'light' : 'dark' }));
     darkQuery?.addEventListener?.('change', renderTheme);
     // the host may set the theme too (the viewer's own choice there): keep the icon in step
     new MutationObserver(renderTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
@@ -917,6 +944,10 @@ function start({ layers: layerTypes = {}, panels: panelTypes = {} } = {}, linkSn
       applyPalette(st.palette);
       renderPalette();
     }
+    if (ch.has('theme')) {
+      applyTheme(st.theme);
+      renderTheme();
+    }
     if ((ch.has('hiddenPanels') || ch.has('panelOpts')) && !relang) {
       mountPanels();
       renderPanelCfg();
@@ -932,29 +963,54 @@ function start({ layers: layerTypes = {}, panels: panelTypes = {} } = {}, linkSn
   // ---------- saving the settings and the share link ----------
   slot('panelcfg').addEventListener('toggle', () => state.set({ panelCfgOpen: slot('panelcfg').open }));
   tableEl.addEventListener('toggle', () => state.set({ tableOpen: tableEl.open }));
-  // the link is encoded (and compressed) asynchronously; the field and the copy button use the latest one
+  // The share link: `publishedUrl#uc-…` (linkcode.js). It is built synchronously from the current settings, so the
+  // field and the copy button always carry what is on screen. The Artifact host passes at most 128 characters of
+  // "#name" into the page: settings always fit; edited texts that would not are left out (and named under the field).
   const linkBase = String(config.publishedUrl || location.href).split('#')[0];
-  let latestLink = linkBase;
-  let linkJob = 0;
-  async function refreshLink() {
-    const job = ++linkJob;
+  const TEXT_LABEL = { e: 'fldEyebrow', t: 'fldTitle', s: 'fldSubtitle', r: 'fldSource' };
+  function currentLink() {
     const snap = toSnap(state.get());
-    const url = Object.keys(snap).length ? `${linkBase}#${await encodeSnapshot(snap)}` : linkBase;
-    if (job !== linkJob) return; // a newer change is being encoded
-    latestLink = url;
-    const input = slot('share')?.querySelector('input');
-    if (input) input.value = url;
+    if (!Object.keys(snap).length) return { url: linkBase, dropped: [] };
+    let code = encodeLink(snap, linkSchema);
+    const dropped = [];
+    if (code.length > LINK_MAX && snap.x) {
+      // leave out edited texts, the longest first, until the code fits
+      const x = { ...snap.x };
+      const sizes = Object.keys(TEXT_LABEL)
+        .filter((k) => x[k])
+        .map((k) => [k, JSON.stringify(x[k]).length])
+        .sort((a, b) => b[1] - a[1]);
+      for (const [k] of sizes) {
+        delete x[k];
+        dropped.push(k);
+        const rest = { ...snap, x };
+        if (!Object.keys(x).some((key) => TEXT_LABEL[key])) delete rest.x;
+        code = encodeLink(rest, linkSchema);
+        if (code.length <= LINK_MAX) break;
+      }
+    }
+    return { url: `${linkBase}#${code}`, dropped };
+  }
+  let lastShare = currentLink();
+  function refreshLink() {
+    lastShare = currentLink();
+    const el = slot('share');
+    const input = el?.querySelector('input');
+    if (input) input.value = lastShare.url;
+    const warn = el?.querySelector('.ua-share__warn');
+    if (warn) {
+      warn.hidden = !lastShare.dropped.length;
+      warn.textContent = lastShare.dropped.length ? ctx.t('linkTextsLeftOut').replace('{list}', lastShare.dropped.map((k) => ctx.t(TEXT_LABEL[k])).join(', ')) : '';
+    }
   }
   let saveTimer = 0;
   function saveSoon() {
+    refreshLink(); // the link right away; this browser's copy a moment later
     clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => {
-      store.set('ua-state', JSON.stringify(toSnap(state.get())));
-      refreshLink();
-    }, 300);
+    saveTimer = setTimeout(() => store.set('ua-state', JSON.stringify(toSnap(state.get()))), 300);
   }
   function resetSettings() {
-    for (const k of ['ua-state', 'ua-lang', 'ua-palette', 'ua-panels', 'ua-panels-collapsed']) store.set(k, '');
+    for (const k of ['ua-state', 'ua-lang', 'ua-palette', 'ua-panels', 'ua-panels-collapsed', 'ua-theme']) store.set(k, '');
     if (isSnapshotCode(location.hash)) location.hash = '';
     timeline.stop();
     state.set({ ...defaults, hover: null, hoverFlow: null });
@@ -963,9 +1019,10 @@ function start({ layers: layerTypes = {}, panels: panelTypes = {} } = {}, linkSn
     const el = slot('share');
     if (!el) return;
     clear(el);
-    const input = h('input', { type: 'text', class: 'ua-share__url', readonly: true, value: latestLink, 'aria-label': ctx.t('shareTitle'), onfocus: (e) => e.target.select() });
+    const input = h('input', { type: 'text', class: 'ua-share__url', readonly: true, value: lastShare.url, 'aria-label': ctx.t('shareTitle'), onfocus: (e) => e.target.select() });
     const copyBtn = h('button', { type: 'button', class: 'ua-btn' }, ctx.t('copyLink'));
     const status = h('span', { class: 'ua-share__status', role: 'status' });
+    const warn = h('p', { class: 'ua-share__warn', hidden: true });
     const say = (text, ok) => {
       copyBtn.textContent = ok ? text : ctx.t('copyLink');
       status.textContent = ok ? '' : text;
@@ -976,7 +1033,7 @@ function start({ layers: layerTypes = {}, panels: panelTypes = {} } = {}, linkSn
       }, 4000);
     };
     copyBtn.addEventListener('click', () => {
-      input.value = latestLink;
+      refreshLink(); // exactly what is on screen now
       const fallback = () => {
         input.focus();
         input.select();
@@ -992,17 +1049,39 @@ function start({ layers: layerTypes = {}, panels: panelTypes = {} } = {}, linkSn
       h('div', { class: 'ua-share__head' }, h('span', { class: 'ua-share__title' }, ctx.t('shareTitle')), h('button', { type: 'button', class: 'link-btn', onclick: resetSettings }, ctx.t('resetSettings'))),
       h('div', { class: 'ua-share__row' }, input, copyBtn),
       status,
+      warn,
       h('p', { class: 'ua-share__hint' }, ctx.t('shareHint')),
     );
+    refreshLink();
   }
   renderShare();
-  refreshLink();
-  // a share link opened in a tab that already shows the page
-  window.addEventListener('hashchange', async () => {
-    if (!isSnapshotCode(location.hash)) return;
-    const st = fromSnap(await decodeSnapshot(location.hash));
-    if (Object.keys(st).length) state.set(st);
-  });
+  // a link opened here is kept as this browser's settings too
+  if (linkSnap) saveSoon();
+  // A share link opened in a tab that already shows the page (or a host that hands the hash over late): show exactly
+  // the sender's view, over the defaults rather than over what this tab had.
+  async function applyLinkHash() {
+    const hash = location.hash;
+    if (!isSnapshotCode(hash)) return;
+    const snap = /^#?uc-/.test(hash) ? decodeLink(hash, linkSchema) : await decodeSnapshot(hash);
+    if (!snap) return;
+    const next = { ...defaults, ...fromSnap(snap) };
+    const cur = state.get();
+    if (Object.keys(next).every((k) => JSON.stringify(cur[k]) === JSON.stringify(next[k]))) return; // already showing it
+    timeline.stop();
+    state.set({ ...next, hover: null, hoverFlow: null });
+  }
+  window.addEventListener('hashchange', applyLinkHash);
+  // in case the host sets the hash after the page has started (without a hashchange): look again, once
+  if (!linkSnap) {
+    let late = false;
+    for (const ms of [250, 1000, 2500]) {
+      setTimeout(() => {
+        if (late || !isSnapshotCode(location.hash)) return;
+        late = true;
+        applyLinkHash();
+      }, ms);
+    }
+  }
 
   // glyph sizes and legends depend on rendered size
   let rw = 0;
