@@ -173,7 +173,8 @@ function start({ layers: layerTypes = {}, panels: panelTypes = {} } = {}, link) 
         const t = {};
         for (const l of ['uk', 'en']) {
           const v = per[l] == null ? null : textApply(pickOwn(l), per[l]); // null: the page's text changed since
-          if (v != null) t[l] = String(v).slice(0, 600);
+          // an empty text means the page's own (an earlier editor bug blanked the other language; those come back)
+          if (v != null && String(v) !== '') t[l] = String(v).slice(0, 600);
         }
         if (Object.keys(t).length) texts[key] = t;
       }
@@ -303,8 +304,8 @@ function start({ layers: layerTypes = {}, panels: panelTypes = {} } = {}, link) 
     // the viewer's edited texts ("✎ Редагувати тексти") over the page's own
     const text = (key) => {
       const own = baseText(key);
-      const t = st.texts?.[key];
-      return t ? ctx.pick({ ...(own && typeof own === 'object' ? own : { uk: own ?? '', en: own ?? '' }), ...t }) : ctx.pick(own);
+      const t = Object.fromEntries(Object.entries(st.texts?.[key] || {}).filter(([, v]) => v !== '')); // '' = page's own
+      return Object.keys(t).length ? ctx.pick({ ...(own && typeof own === 'object' ? own : { uk: own ?? '', en: own ?? '' }), ...t }) : ctx.pick(own);
     };
     set('eyebrow', text('eyebrow'));
     set('title', text('title') || ctx.pick(data.meta.title));

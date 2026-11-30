@@ -29,8 +29,10 @@ export function mountTextEditor(ctx, slotBtn, slotForm, base) {
       else texts.updated = value;
     } else {
       const own = pair(base(key));
-      const cur = { ...pair(texts[key] ?? own), [lang]: value };
-      const diff = Object.fromEntries(['uk', 'en'].filter((l) => cur[l] !== own[l]).map((l) => [l, cur[l]]));
+      // the other language keeps its own edit, or else the page's text (not '': that blanked it on the next keystroke)
+      const cur = { ...own, ...(texts[key] || {}), [lang]: value };
+      // an emptied field means "the page's own text", like everywhere else (an empty text is never kept)
+      const diff = Object.fromEntries(['uk', 'en'].filter((l) => cur[l] !== '' && cur[l] !== own[l]).map((l) => [l, cur[l]]));
       if (Object.keys(diff).length) texts[key] = diff;
       else delete texts[key];
     }
