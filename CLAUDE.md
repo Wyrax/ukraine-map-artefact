@@ -132,8 +132,10 @@ For the preview pane add a config to `.claude/launch.json` (copy the `showcase` 
   `#ub-` links (compressed JSON, snapshot.js) still open. The copy button rebuilds the link at the click, so it is
   always what is on screen. "Скинути налаштування" resets everything. No server storage, no runtime capabilities.
 - **Day / night**: the sun / moon button right of УКР / ENG sets `state.theme` ("light" / "dark"), applied as
-  `data-theme` on the page root (every token honours it); part of the settings and the link. Without a choice the
-  page leaves the attribute to the host / system theme, and the icon stays in step when the host changes it.
+  `data-theme` on the page root (every token honours it); part of the settings. Without a choice the page leaves the
+  attribute to the host / system theme. The link always carries the theme on screen (the chosen one, else the one
+  the host / system gives), so the receiver sees the same; a chosen or linked theme is put back if the host changes
+  `data-theme` after start (at most 5 times), otherwise the icon just follows the host.
 - **Texts** ("✎ Редагувати тексти", `src/lib/core/editor.js`, `options.textEditor: false` hides it): any viewer can
   change eyebrow, title, subtitle, source (uk + en) and "data as of" for their own view. Edits live in the settings
   (`state.texts`) and travel in the link as the changed part of each text against the page's own (`textDiff`), so

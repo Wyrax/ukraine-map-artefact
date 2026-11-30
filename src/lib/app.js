@@ -408,8 +408,18 @@ function start({ layers: layerTypes = {}, panels: panelTypes = {} } = {}, link) 
     applyTheme(state.get().theme);
     slot('theme')?.addEventListener('click', () => state.set({ theme: isDark() ? 'light' : 'dark' }));
     darkQuery?.addEventListener?.('change', renderTheme);
-    // the host may set the theme too (the viewer's own choice there): keep the icon in step
-    new MutationObserver(renderTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    // The host may set data-theme too (the viewer's own claude.ai theme, possibly after the page has started). A theme
+    // chosen here or brought by a link wins: put it back (a few times at most, never a tug of war); otherwise follow
+    // the host and keep the icon in step.
+    let restores = 0;
+    new MutationObserver(() => {
+      const want = state.get().theme;
+      if ((want === 'light' || want === 'dark') && document.documentElement.getAttribute('data-theme') !== want && restores < 5) {
+        restores++;
+        applyTheme(want);
+      }
+      renderTheme();
+    }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   }
 
   // ---------- colour preset picker (options.palettePicker) ----------
@@ -970,6 +980,8 @@ function start({ layers: layerTypes = {}, panels: panelTypes = {} } = {}, link) 
   const TEXT_LABEL = { e: 'fldEyebrow', t: 'fldTitle', s: 'fldSubtitle', r: 'fldSource' };
   function currentLink() {
     const snap = toSnap(state.get());
+    // the theme on screen always travels, also when it only follows claude.ai / the system here (no click yet)
+    if (!snap.th) snap.th = isDark() ? 'dark' : 'light';
     if (!Object.keys(snap).length) return { url: linkBase, dropped: [] };
     let code = encodeLink(snap, linkSchema);
     const dropped = [];
