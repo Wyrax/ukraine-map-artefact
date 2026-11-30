@@ -14,7 +14,7 @@ function niceAtMost(v) {
 }
 
 export default {
-  options: (cfg) => [{ key: 'values', type: 'toggle', label: { uk: 'Цифри', en: 'Values' }, default: cfg.values ?? false }],
+  options: (cfg) => [{ key: 'values', type: 'toggle', label: { uk: 'Цифри', en: 'Values' }, default: cfg.values ?? true }],
   mount(ctx, cfg) {
     const id = cfg.value;
     const m = ctx.measure(id);

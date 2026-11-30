@@ -8,7 +8,7 @@ import { glyphLayer, child, trim } from './_glyph.js';
 
 export default {
   // the progress ring (one value) shows its number inside the ring; radial bars rely on the tooltip
-  options: (cfg) => (cfg.value ? [{ key: 'values', type: 'toggle', label: { uk: 'Цифри', en: 'Values' }, default: cfg.values ?? false }] : []),
+  options: (cfg) => (cfg.value ? [{ key: 'values', type: 'toggle', label: { uk: 'Цифри', en: 'Values' }, default: cfg.values ?? true }] : []),
   mount(ctx, cfg) {
     const ring = !!cfg.value;
     const ids = ring ? [cfg.value] : cfg.series;

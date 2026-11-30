@@ -94,8 +94,9 @@ For the preview pane add a config to `.claude/launch.json` (copy the `showcase` 
 }
 ```
 - `pageTitle` (optional, uk/en): the page's `<title>` and tab name, i.e. the artifact's name in the gallery, when it
-  should differ from the on-page heading `title` (showcase: "Мапа-конструктор України" vs "Візуалізація даних: мапа
-  України"). Keep it stable across republishes.
+  should differ from the on-page heading `title`, or stay fixed while viewers edit the heading. Keep it stable across
+  republishes. Showcase: "Візуалізація даних: мапа України" (the artifact was renamed to that on claude.ai; a rename
+  there publishes a version with a new `<title>`, so read the live version and keep `pageTitle` in step).
 - **Measures**: every series id, `total` (sum of all series) and derived `measures` (`+ - * / ( )`, ids or `[id-with-dashes]`).
   Derived measures are recomputed from national sums for the "Україна" line, so ratios stay correct.
   `format`: `number` | `compact` | `pct` (0..1) | `decimal`.
@@ -114,8 +115,9 @@ For the preview pane add a config to `.claude/launch.json` (copy the `showcase` 
   regions get series colours in Dynamics and the radar; with more, they become thin ink lines/outlines named on hover.
 - **View options** (block under the view tabs): viewers change the current view's settings live. They are plain
   layer cfg keys, declared by each layer as `options(cfg, { layout, measure }) → [{ key, type: toggle|choice, label,
-  default, choices }]`: choropleth `values` (numbers on regions; on by default on hex) / `classes` / `breaks`,
-  bubbles and progress-ring `values`, bars `heightScale` (default ×2) and stacked `mode` + `heightScale`, pies `donut` /
+  default, choices }]`: choropleth `values` ("Цифри на областях") / `classes` / `breaks`, bubbles and
+  progress-ring `values` ("Цифри") — numbers are on by default everywhere (and after "Скинути налаштування"); a
+  layer's `values: false` in artefact.json starts them off — bars `heightScale` (default ×2) and stacked `mode` + `heightScale`, pies `donut` /
   `size`, radar `normalize`, flows `curve` / `maxWidth`; every glyph view also gets S/M/L size. Not persisted.
   Columns stand on a base just below the anchor (`columnFrame` in `_glyph.js`); layers can return `labelOffset(id)`
   and `labelValue` (measure id) to place names and numbers.
@@ -139,7 +141,8 @@ For the preview pane add a config to `.claude/launch.json` (copy the `showcase` 
 - **Texts** ("✎ Редагувати тексти", `src/lib/core/editor.js`, `options.textEditor: false` hides it): any viewer can
   change eyebrow, title, subtitle, source (uk + en) and "data as of" for their own view. Edits live in the settings
   (`state.texts`) and travel in the link as the changed part of each text against the page's own (`textDiff`), so
-  small edits add only a few characters; a diff is dropped if the page's text has changed since.
+  small edits add only a few characters; a diff is dropped if the page's text has changed since. An emptied field
+  (and any saved or linked empty text) means the page's own text; editing one language never touches the other.
 - Every layer and panel follows the timeline (to start, back, play, forward, to end, speed ×1/×2/×3, slider); domains
   are global across periods unless `options.domain = "per-period"`. `options.interval` is one period at ×1; the
   speed is part of the saved settings and the link (`speed`). On a narrow card the slider and the month move to a

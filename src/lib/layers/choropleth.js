@@ -7,7 +7,7 @@ import { seqLegend } from '../core/legend.js';
 
 export default {
   options: (cfg, { layout, measure }) => [
-    { key: 'values', type: 'toggle', label: { uk: 'Цифри на областях', en: 'Values on regions' }, default: cfg.values ?? layout === 'hex' },
+    { key: 'values', type: 'toggle', label: { uk: 'Цифри на областях', en: 'Values on regions' }, default: cfg.values ?? true },
     { key: 'classes', type: 'choice', label: { uk: 'Класи', en: 'Classes' }, default: cfg.classes ?? 5, choices: [3, 5, 7].map((v) => ({ value: v, label: String(v) })) },
     ...(Array.isArray(cfg.breaks)
       ? []
